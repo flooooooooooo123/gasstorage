@@ -1,0 +1,44 @@
+# Fetches the live data every 3 hours and publishes static/ to GitHub Pages.
+# If a required source fails, the export exits with an error and the last good site stays online.
+name: Update data and publish
+
+on:
+  schedule:
+    - cron: "17 */3 * * *" # every 3 hours (UTC), off the full hour
+  workflow_dispatch: # "Run workflow" button in the Actions tab
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Fetch live data
+        run: python server.py --export static/data.json
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: static
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
